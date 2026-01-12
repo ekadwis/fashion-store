@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FashionStore - Pembayaran</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="index.html">🛍️ FashionStore</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="index.html#products-section">Produk</a></li>
+          <li class="nav-item"><a class="nav-link" href="keranjang.html" title="Keranjang">🛒 Keranjang <span class="cart-badge" id="cart-count">0</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="checkout.html">Checkout</a></li>
+          <li class="nav-item"><a class="nav-link active" href="pembayaran.html">Pembayaran</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <section class="page-section active" style="display:block;">
+    <div class="container">
+      <h2 class="section-title">Pembayaran</h2>
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="cart-summary">
+            <h4 class="mb-3">Pilih Metode Pembayaran</h4>
+
+            <div class="payment-methods">
+              <div class="form-check payment-method mb-3">
+                <input class="form-check-input" type="radio" name="pay" id="pay-bank" value="Transfer Bank" checked>
+                <label class="form-check-label w-100" for="pay-bank">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <strong>Transfer Bank</strong>
+                      <div class="text-muted small">BCA / BRI / Mandiri</div>
+                    </div>
+                    <span>🏦</span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="form-check payment-method mb-3">
+                <input class="form-check-input" type="radio" name="pay" id="pay-ewallet" value="E-Wallet">
+                <label class="form-check-label w-100" for="pay-ewallet">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <strong>E-Wallet</strong>
+                      <div class="text-muted small">DANA / OVO / GoPay</div>
+                    </div>
+                    <span>📱</span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="form-check payment-method">
+                <input class="form-check-input" type="radio" name="pay" id="pay-cod" value="COD">
+                <label class="form-check-label w-100" for="pay-cod">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <strong>COD</strong>
+                      <div class="text-muted small">Bayar di tempat</div>
+                    </div>
+                    <span>🚚</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <button class="btn btn-primary-custom w-100 mt-4" onclick="payNow()">Bayar Sekarang</button>
+            <a class="btn btn-add-cart w-100 mt-3" href="checkout.html">Kembali ke Checkout</a>
+
+            <div class="alert alert-success mt-4" id="success-box" style="display:none;">
+              <h5 class="mb-1">✅ Pembayaran Berhasil</h5>
+              <p class="mb-0">Pesanan kamu sedang diproses. Terima kasih sudah belanja di FashionStore!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="cart-summary">
+            <h4 class="mb-3">Detail Pesanan</h4>
+
+            <div id="customer-box" class="mb-3"></div>
+            <div id="order-items"></div>
+
+            <div class="total-row d-flex justify-content-between mt-3">
+              <span>Total</span>
+              <span id="order-total">Rp 0</span>
+            </div>
+
+            <div class="alert alert-warning mt-3 mb-0" id="missing-order" style="display:none;">
+              Data checkout belum ada. Silakan isi checkout terlebih dahulu.
+              <div class="mt-2">
+                <a class="btn btn-primary-custom btn-sm" href="checkout.html">Ke Checkout</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p class="mb-1">🛍️ <strong>FashionStore</strong></p>
+      <small>© 2024 FashionStore. Semua hak dilindungi.</small>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const CART_STORAGE_KEY = 'fashionstore_cart_v1';
+    const ORDER_STORAGE_KEY = 'fashionstore_order_v1';
+    let cart = [];
+    let order = null;
+
+    function loadCartFromStorage() {
+      try {
+        const raw = localStorage.getItem(CART_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
+
+    function loadOrderFromStorage() {
+      try {
+        const raw = localStorage.getItem(ORDER_STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+
+    function formatPrice(price) {
+      return 'Rp ' + Number(price || 0).toLocaleString('id-ID');
+    }
+
+    function updateCartCount() {
+      const count = cart.reduce((sum, item) => sum + (item.qty || 0), 0);
+      const el = document.getElementById('cart-count');
+      if (el) el.textContent = count;
+    }
+
+    function renderOrder() {
+      const missing = document.getElementById('missing-order');
+      const itemsEl = document.getElementById('order-items');
+      const totalEl = document.getElementById('order-total');
+      const customerBox = document.getElementById('customer-box');
+
+      if (!order || !order.customer || !order.items) {
+        missing.style.display = 'block';
+        customerBox.innerHTML = '';
+        itemsEl.innerHTML = '<p class="text-muted mb-0">Tidak ada data pesanan.</p>';
+        totalEl.textContent = 'Rp 0';
+        return;
+      }
+
+      missing.style.display = 'none';
+
+      const c = order.customer;
+      customerBox.innerHTML = `
+        <div class="p-3" style="background: rgba(255,255,255,0.6); border-radius: 14px;">
+          <div class="fw-semibold mb-1">Dikirim ke:</div>
+          <div>${c.name}</div>
+          <div class="text-muted small">${c.phone} • ${c.email}</div>
+          <div class="text-muted small mt-1">${c.address}</div>
+          ${c.note ? `<div class="text-muted small mt-1">Catatan: ${c.note}</div>` : ``}
+        </div>
+      `;
+
+      itemsEl.innerHTML = order.items.map(item => `
+        <div class="order-item">
+          <span>${item.name} x${item.qty}</span>
+          <span>${formatPrice((item.price || 0) * (item.qty || 1))}</span>
+        </div>
+      `).join('');
+
+      const total = order.items.reduce((sum, item) => sum + ((item.price || 0) * (item.qty || 1)), 0);
+      totalEl.textContent = formatPrice(total);
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'custom-toast';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function payNow() {
+      if (!order || !order.items || order.items.length === 0) {
+        showToast('Data pesanan belum lengkap. Silakan checkout dulu.');
+        return;
+      }
+
+      const method = document.querySelector('input[name="pay"]:checked')?.value || 'Transfer Bank';
+
+      // Simulasi pembayaran sukses
+      document.getElementById('success-box').style.display = 'block';
+      showToast(`Pembayaran via ${method} berhasil!`);
+
+      // Clear cart after "payment"
+      try {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } catch (e) {}
+
+      cart = [];
+      updateCartCount();
+    }
+
+    // Init
+    cart = loadCartFromStorage();
+    order = loadOrderFromStorage();
+    updateCartCount();
+    renderOrder();
+  </script>
+</body>
+</html>

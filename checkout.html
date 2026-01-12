@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FashionStore - Checkout</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="index.html">🛍️ FashionStore</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="index.html#products-section">Produk</a></li>
+          <li class="nav-item"><a class="nav-link" href="keranjang.html" title="Keranjang">🛒 Keranjang <span class="cart-badge" id="cart-count">0</span></a></li>
+          <li class="nav-item"><a class="nav-link active" href="checkout.html">Checkout</a></li>
+          <li class="nav-item"><a class="nav-link" href="pembayaran.html">Pembayaran</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <section class="page-section active" style="display:block;">
+    <div class="container">
+      <h2 class="section-title">Checkout</h2>
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="cart-summary">
+            <h4 class="mb-3">Data Pengiriman</h4>
+
+            <form id="checkout-form" class="needs-validation" novalidate>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Nama Lengkap</label>
+                  <input class="form-control form-control-custom" id="nama" required placeholder="Masukkan nama lengkap">
+                  <div class="invalid-feedback">Nama wajib diisi.</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Nomor HP</label>
+                  <input class="form-control form-control-custom" id="hp" required placeholder="08xxxxxxxxxx">
+                  <div class="invalid-feedback">Nomor HP wajib diisi.</div>
+                </div>
+                <div class="col-md-12">
+                  <label class="form-label">Email</label>
+                  <input type="email" class="form-control form-control-custom" id="email" required placeholder="nama@email.com">
+                  <div class="invalid-feedback">Email wajib diisi.</div>
+                </div>
+                <div class="col-md-12">
+                  <label class="form-label">Alamat Lengkap</label>
+                  <textarea class="form-control form-control-custom" id="alamat" rows="4" required placeholder="Nama jalan, kelurahan, kecamatan, kota, provinsi"></textarea>
+                  <div class="invalid-feedback">Alamat wajib diisi.</div>
+                </div>
+              </div>
+
+              <hr class="my-4">
+
+              <h5 class="mb-3">Catatan (opsional)</h5>
+              <input class="form-control form-control-custom" id="catatan" placeholder="Contoh: Jangan dititipkan ke tetangga">
+
+              <button class="btn btn-primary-custom w-100 mt-4" type="submit">Lanjut ke Pembayaran</button>
+              <a class="btn btn-add-cart w-100 mt-3" href="keranjang.html">Kembali ke Keranjang</a>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="cart-summary">
+            <h4 class="mb-3">Ringkasan Pesanan</h4>
+            <div id="order-items"></div>
+
+            <div class="order-item" id="discount-row" style="display:none;">
+              <span class="text-success">Diskon</span>
+              <span class="text-success" id="discount-amount">- Rp 0</span>
+            </div>
+
+            <div class="total-row d-flex justify-content-between">
+              <span>Total</span>
+              <span id="order-total">Rp 0</span>
+            </div>
+
+            <div class="alert alert-warning mt-3 mb-0" id="empty-warning" style="display:none;">
+              Keranjang kamu masih kosong. Silakan tambah produk dulu.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p class="mb-1">🛍️ <strong>FashionStore</strong></p>
+      <small>© 2024 FashionStore. Semua hak dilindungi.</small>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const CART_STORAGE_KEY = 'fashionstore_cart_v1';
+    const ORDER_STORAGE_KEY = 'fashionstore_order_v1';
+    let cart = [];
+    let appliedCoupon = null;
+
+    // (opsional) kupon sama seperti halaman keranjang
+    const coupons = {
+      'FASHION10': { discount: 10, type: 'percentage' },
+      'DISKON50': { discount: 50000, type: 'fixed' },
+      'HEMAT20': { discount: 20, type: 'percentage' }
+    };
+
+    function loadCartFromStorage() {
+      try {
+        const raw = localStorage.getItem(CART_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
+
+    function formatPrice(price) {
+      return 'Rp ' + Number(price || 0).toLocaleString('id-ID');
+    }
+
+    function updateCartCount() {
+      const count = cart.reduce((sum, item) => sum + (item.qty || 0), 0);
+      const el = document.getElementById('cart-count');
+      if (el) el.textContent = count;
+    }
+
+    function calculateDiscount(subtotal) {
+      if (!appliedCoupon) return 0;
+      if (appliedCoupon.type === 'percentage') return Math.floor(subtotal * appliedCoupon.discount / 100);
+      return appliedCoupon.discount;
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'custom-toast';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function renderSummary() {
+      const itemsEl = document.getElementById('order-items');
+      const totalEl = document.getElementById('order-total');
+      const emptyWarn = document.getElementById('empty-warning');
+
+      if (!cart || cart.length === 0) {
+        emptyWarn.style.display = 'block';
+        itemsEl.innerHTML = '<p class="text-muted mb-0">Tidak ada item</p>';
+        totalEl.textContent = 'Rp 0';
+        document.getElementById('discount-row').style.display = 'none';
+        return;
+      }
+
+      emptyWarn.style.display = 'none';
+      itemsEl.innerHTML = cart.map(item => `
+        <div class="order-item">
+          <span>${item.name} x${item.qty}</span>
+          <span>${formatPrice((item.price || 0) * (item.qty || 1))}</span>
+        </div>
+      `).join('');
+
+      const subtotal = cart.reduce((sum, item) => sum + ((item.price || 0) * (item.qty || 1)), 0);
+      const discount = calculateDiscount(subtotal);
+      const total = Math.max(0, subtotal - discount);
+
+      if (discount > 0) {
+        document.getElementById('discount-row').style.display = 'flex';
+        document.getElementById('discount-amount').textContent = '- ' + formatPrice(discount);
+      } else {
+        document.getElementById('discount-row').style.display = 'none';
+      }
+
+      totalEl.textContent = formatPrice(total);
+    }
+
+    // Init
+    cart = loadCartFromStorage();
+    updateCartCount();
+    renderSummary();
+
+    // Bootstrap validation + save order
+    const form = document.getElementById('checkout-form');
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!cart || cart.length === 0) {
+        showToast('Keranjang kamu masih kosong!');
+        return;
+      }
+
+      if (!form.checkValidity()) {
+        form.classList.add('was-validated');
+        return;
+      }
+
+      const order = {
+        customer: {
+          name: document.getElementById('nama').value.trim(),
+          phone: document.getElementById('hp').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          address: document.getElementById('alamat').value.trim(),
+          note: document.getElementById('catatan').value.trim()
+        },
+        items: cart,
+        createdAt: new Date().toISOString()
+      };
+
+      try {
+        localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order));
+      } catch (e) {}
+
+      window.location.href = 'pembayaran.html';
+    });
+  </script>
+</body>
+</html>
